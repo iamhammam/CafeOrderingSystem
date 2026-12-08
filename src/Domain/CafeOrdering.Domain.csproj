@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CafeOrdering.Domain</RootNamespace>
+    <AssemblyName>CafeOrdering.Domain</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CafeOrdering.Tests" />
+  </ItemGroup>
+</Project>
