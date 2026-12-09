@@ -214,6 +214,11 @@ app.Use(async (ctx, next) =>
     var id = valid ? incoming : Guid.NewGuid().ToString("N");
     ctx.TraceIdentifier = id;
     ctx.Response.Headers["X-Correlation-Id"] = id;
+    ctx.Response.OnStarting(() =>
+    {
+        ctx.Response.Headers["X-Correlation-Id"] = id;
+        return Task.CompletedTask;
+    });
 
     var logger = ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Request");
     using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
@@ -237,6 +242,20 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseExceptionHandler();
+  // ensure empty 400 body from model binding still returns RFC 7807 with code="bad_request"
+  app.Use(async (ctx, next) =>
+  {
+      await next();
+      if (ctx.Response.StatusCode == StatusCodes.Status400BadRequest &&
+          !ctx.Response.HasStarted &&
+          (ctx.Response.ContentLength is null or 0))
+      {
+          await ctx.Response.WriteAsJsonAsync(
+              Problems.Build(ctx, 400, "bad_request", "The request is malformed."),
+              options: null,
+              contentType: "application/problem+json");
+      }
+  });
 if (!env.IsDevelopment() && env.EnvironmentName != "Testing") app.UseHsts();
 if (cors.Origins.Length > 0) app.UseCors("spa");
 app.UseRateLimiter();
