@@ -5,3 +5,7 @@ obj/
 *.db-wal
 .vs/
 .idea/
+
+node_modules/
+**/node_modules/
+dist/
