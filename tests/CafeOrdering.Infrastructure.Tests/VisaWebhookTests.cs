@@ -21,7 +21,7 @@ public class VisaWebhookTests
         var latte = await env.MenuIdAsync("Latte");
 
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
         await using (var db = env.Db())
             await env.Sessions(db).PlaceOrderAsync(scan.SessionToken, new[] { new OrderRequestLine(latte, 2) });
         InvoiceSummary bill;

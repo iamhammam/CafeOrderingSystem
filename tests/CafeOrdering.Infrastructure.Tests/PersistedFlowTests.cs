@@ -23,7 +23,7 @@ public class PersistedFlowTests
 
         // 1) guest scans the QR
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
         Assert.Equal(43, scan.SessionToken.Length);
         Assert.Equal(6, scan.JoinPin.Length);
 
@@ -109,7 +109,7 @@ public class PersistedFlowTests
 
         // 8) the next guest gets a brand-new independent session
         ScanResult next;
-        await using (var db = env.Db()) next = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) next = await env.Sessions(db).ScanAsync(code);
         Assert.NotEqual(scan.SessionToken, next.SessionToken);
         Assert.NotEqual(scan.JoinPin, next.JoinPin);
         await using (var db = env.Db())
@@ -124,10 +124,10 @@ public class PersistedFlowTests
     {
         using var env = await Env.CreateAsync();
         var code = await env.TableCodeAsync(1);
-        await using (var db = env.Db()) await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) await env.Sessions(db).ScanAsync(code);
 
         await using var db2 = env.Db();
-        var ex = await Assert.ThrowsAsync<DomainException>(() => env.Sessions(db2).ScanAsync(code, null));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => env.Sessions(db2).ScanAsync(code));
         Assert.Equal(DomainErrors.TableNotAvailable, ex.Code);
     }
 
@@ -137,7 +137,7 @@ public class PersistedFlowTests
         using var env = await Env.CreateAsync();
         var code = await env.TableCodeAsync(4);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
 
         await using (var db = env.Db())
         {
@@ -162,10 +162,10 @@ public class PersistedFlowTests
         using var env = await Env.CreateAsync();
         var code = await env.TableCodeAsync(1);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
 
         await using var db2 = env.Db();
-        await Assert.ThrowsAsync<NotFoundException>(() => env.Sessions(db2).ScanAsync("doesnotexist1", null));
+        await Assert.ThrowsAsync<NotFoundException>(() => env.Sessions(db2).ScanAsync("doesnotexist1"));
         await Assert.ThrowsAsync<NotFoundException>(() => env.Sessions(db2).RequestBillAsync("not-a-real-token"));
         await Assert.ThrowsAsync<NotFoundException>(() =>
             env.Sessions(db2).PlaceOrderAsync(scan.SessionToken, new[] { new OrderRequestLine(Guid.NewGuid(), 1) }));
@@ -179,7 +179,7 @@ public class PersistedFlowTests
         var tableId = await env.TableIdAsync(2);
         var barista = await env.UserIdAsync(UserRole.Barista);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
         await using (var db = env.Db())
             await env.Sessions(db).PlaceOrderAsync(scan.SessionToken, new[] { new OrderRequestLine(await env.MenuIdAsync("Espresso"), 1) });
         await using (var db = env.Db()) await env.Sessions(db).RequestBillAsync(scan.SessionToken);
@@ -204,7 +204,7 @@ public class PersistedFlowTests
         using var env = await Env.CreateAsync();
         var code = await env.TableCodeAsync(1);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
 
         await using var db2 = env.Db();
         var ex = await Assert.ThrowsAsync<DomainException>(() =>
@@ -220,7 +220,7 @@ public class PersistedFlowTests
         var tableId = await env.TableIdAsync(6);
         var staffId = await env.UserIdAsync(UserRole.Staff);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
 
         await using (var db = env.Db()) await env.Sessions(db).AbandonSessionAsync(tableId, staffId);
 

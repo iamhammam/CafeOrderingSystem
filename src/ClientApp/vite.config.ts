@@ -6,21 +6,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    host: '0.0.0.0', // Listen on all interfaces for LAN access
     proxy: {
-      '/api': {
-        target: 'http://192.168.100.86:5080',
-        changeOrigin: true,
-      },
-      '/health': {
-        target: 'http://192.168.100.86:5080',
-        changeOrigin: true,
-      },
-      '/hubs': {
-        target: 'http://192.168.100.86:5080',
-        ws: true,
-        changeOrigin: true
-      }
+      '/api': 'http://localhost:5080',
+      '/health': 'http://localhost:5080',
+      '/hubs': { target: 'http://localhost:5080', ws: true }
     }
   },
   test: { environment: 'node', include: ['src/**/*.test.ts'] }

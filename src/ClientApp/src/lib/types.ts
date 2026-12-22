@@ -14,8 +14,6 @@ export interface MenuItem {
   price: number;
   isAvailable: boolean;
   prepTimeMinutes: number;
-  imageUrl?: string | null;
-  discountPercent?: number;
 }
 
 export interface OrderItem {
@@ -97,11 +95,4 @@ export interface QrTable {
   zone: string;
   tableCode: string;
   qrUrl: string;
-}
-
-export interface RedirectResponse {
-  sessionToken: string;
-  redirectUrl: string;
-  tableNumber: number;
-  joinPin: string;
 }

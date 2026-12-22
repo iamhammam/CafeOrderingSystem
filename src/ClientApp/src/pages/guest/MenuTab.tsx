@@ -18,20 +18,12 @@ export function MenuTab({ cart, dispatch, orderingOpen, onOpenCart }: Props) {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<MenuItem[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [revealedCategories, setRevealedCategories] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
     guestApi
       .menu()
-      .then((menu) => {
-        if (!cancelled) {
-          setItems(menu);
-          // Stagger reveal of categories
-          const cats = Array.from(new Set(menu.map((m) => m.category)));
-          cats.forEach((cat, i) => setTimeout(() => setRevealedCategories((s) => new Set(s).add(cat)), i * 80));
-        }
-      })
+      .then((menu) => !cancelled && setItems(menu))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
@@ -51,43 +43,24 @@ export function MenuTab({ cart, dispatch, orderingOpen, onOpenCart }: Props) {
   const quantityOf = (id: string) => cart.find((l) => l.menuItemId === id)?.quantity ?? 0;
 
   return (
-    <div className="menu-tabs">
-      {!orderingOpen && <p className="notice" style={{ animation: 'slideIn var(--duration-normal) var(--ease-out-cubic)' }}>{t.menu.paused}</p>}
-      {groups.map(([category, list], catIdx) => (
-        <section
-          key={category}
-          className="menu-group"
-          style={{
-            opacity: revealedCategories.has(category) ? 1 : 0,
-            transform: revealedCategories.has(category) ? 'translateY(0)' : 'translateY(12px)',
-            transition: `opacity var(--duration-normal) var(--ease-out-cubic) ${catIdx * 80}ms, transform var(--duration-normal) var(--ease-out-cubic) ${catIdx * 80}ms`,
-          }}
-        >
-          <h2 style={{ marginBottom: '0.5rem', color: 'var(--muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
-            {category}
-          </h2>
+    <div>
+      {!orderingOpen && <p className="notice">{t.menu.paused}</p>}
+      {groups.map(([category, list]) => (
+        <section key={category} className="menu-group">
+          <h2>{category}</h2>
           <ul className="card-list">
-            {list.map((item, itemIdx) => {
+            {list.map((item) => {
               const qty = quantityOf(item.id);
               return (
-                <li
-                  key={item.id}
-                  className={`card menu-item ${item.isAvailable ? '' : 'is-unavailable'}`}
-                  style={{
-                    opacity: revealedCategories.has(category) ? 1 : 0,
-                    transform: revealedCategories.has(category) ? 'translateX(0)' : 'translateX(-16px)',
-                    transition: `opacity var(--duration-fast) var(--ease-out-cubic) ${catIdx * 80 + itemIdx * 30}ms, transform var(--duration-fast) var(--ease-out-cubic) ${catIdx * 80 + itemIdx * 30}ms`,
-                  }}
-                >
+                <li key={item.id} className={`card menu-item ${item.isAvailable ? '' : 'is-unavailable'}`}>
                   <div className="menu-info">
-                    {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="menu-item-thumb" /> : null}
                     <strong>{item.name}</strong>
-                    <span className="muted small">
+                    <span className="muted">
                       {formatMoney(item.price, CURRENCY, lang)} · {t.menu.minutes(item.prepTimeMinutes)}
                     </span>
                   </div>
                   {!item.isAvailable ? (
-                    <span className="chip chip-Cancelled" style={{ transition: 'opacity var(--duration-fast) var(--ease-out-cubic)' }}>{t.menu.unavailable}</span>
+                    <span className="chip chip-Cancelled">{t.menu.unavailable}</span>
                   ) : qty === 0 ? (
                     <button
                       type="button"
@@ -112,7 +85,7 @@ export function MenuTab({ cart, dispatch, orderingOpen, onOpenCart }: Props) {
       ))}
 
       {count > 0 && (
-        <div className="cart-bar" style={{ animation: 'slideUp var(--duration-normal) var(--ease-out-cubic) 0.2s both' }}>
+        <div className="cart-bar">
           <button type="button" className="btn btn-primary btn-wide" onClick={onOpenCart}>
             {t.menu.viewOrder(count)} · {formatMoney(cart.reduce((s, l) => s + l.unitPrice * l.quantity, 0), CURRENCY, lang)}
           </button>

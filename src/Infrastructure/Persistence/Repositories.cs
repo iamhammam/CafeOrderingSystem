@@ -73,20 +73,7 @@ public sealed class TableRepository : ITableRepository
         return row is null ? null : new PaymentReferenceLookup(row.TableId, row.SessionId, row.Status == SessionStatus.Expired);
     }
 
-    public async Task<int> NextTableNumberAsync(CancellationToken ct = default) =>
-        (await _db.Tables.MaxAsync(t => (int?)t.TableNumber, ct) ?? 0) + 1;
-
     public void Add(Table table) => _db.Tables.Add(table);
-
-    public void Remove(Table table) => _db.Tables.Remove(table);
-
-    public Task<bool> HasSessionsAsync(Guid tableId, CancellationToken ct = default) =>
-        _db.TableSessions.AsNoTracking().AnyAsync(s => s.TableId == tableId, ct);
-
-    public Task<bool> HasOrdersAsync(Guid tableId, CancellationToken ct = default) =>
-        _db.Orders.AsNoTracking()
-            .Join(_db.TableSessions, o => o.SessionId, s => s.Id, (o, s) => new { s.TableId })
-            .AnyAsync(x => x.TableId == tableId, ct);
 }
 
 public sealed class MenuRepository : IMenuRepository
@@ -97,11 +84,6 @@ public sealed class MenuRepository : IMenuRepository
 
     public async Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
         await _db.MenuItems.Where(m => ids.Contains(m.Id)).ToListAsync(ct);
-
-    public Task<MenuItem?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        _db.MenuItems.FirstOrDefaultAsync(m => m.Id == id, ct);
-
-    public void Add(MenuItem item) => _db.MenuItems.Add(item);
 }
 
 public sealed class UserRepository : IUserRepository

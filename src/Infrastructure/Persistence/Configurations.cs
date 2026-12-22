@@ -142,8 +142,6 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
         b.Property(x => x.Category).HasMaxLength(50).IsRequired();
-        b.Property(x => x.ImageUrl).HasMaxLength(500);
-        b.Property(x => x.DiscountPercent).HasColumnType("decimal(5,2)").HasDefaultValue(0m);
         b.HasIndex(x => x.Category);
     }
 }

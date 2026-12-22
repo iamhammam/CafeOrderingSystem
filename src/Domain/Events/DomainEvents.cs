@@ -31,11 +31,5 @@ public sealed record PaymentStatusChanged(Guid TableId, Guid SessionId, Guid Inv
 // ---- Management ----
 public sealed record MenuItemPriceChanged(Guid MenuItemId, string Name, decimal OldPrice, decimal NewPrice, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
 public sealed record MenuItemAvailabilityChanged(Guid MenuItemId, string Name, bool IsAvailable, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record MenuItemNameChanged(Guid MenuItemId, string OldName, string NewName, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record MenuItemPhotoUploaded(Guid MenuItemId, string Name, string ImageUrl, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record MenuItemDiscountChanged(Guid MenuItemId, string Name, decimal OldDiscount, decimal NewDiscount, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
 public sealed record UserRoleChanged(Guid UserId, UserRole OldRole, UserRole NewRole, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
 public sealed record UserActivationChanged(Guid UserId, bool IsActive, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record TableDisabled(Guid TableId, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record TableEnabled(Guid TableId, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;
-public sealed record TableDeleted(Guid TableId, Guid ActorId, DateTimeOffset OccurredAt) : IDomainEvent;

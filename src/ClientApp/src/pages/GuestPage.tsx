@@ -28,15 +28,9 @@ function Centered({ title, children }: { title?: string; children?: ReactNode })
 }
 
 export function GuestPage() {
-  const { code = '', token = '' } = useParams();
+  const { code = '' } = useParams();
   const { t } = useI18n();
-
-  // Determine if we're on a session URL (/s/:token) or QR URL (/t/:code)
-  const isSessionUrl = !!token;
-  const tableCode = isSessionUrl ? '' : code;
-  const sessionToken = isSessionUrl ? token : '';
-
-  const session = useGuestSession(tableCode, sessionToken);
+  const session = useGuestSession(code);
   const [pin, setPin] = useState('');
 
   switch (session.phase) {
@@ -46,20 +40,10 @@ export function GuestPage() {
       return <Centered title={t.states.invalidTitle}><p>{t.states.invalidBody}</p></Centered>;
     case 'ended':
       return (
-        <div className="ended-screen" role="status" aria-live="polite">
-          <div className="ended-card">
-            <svg className="ended-checkmark" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle className="ended-checkmark-circle" cx="50" cy="50" r="44" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-              <path d="M28 52 L46 70 L72 30" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60" stroke-dashoffset="60"/>
-            </svg>
-            <h1 className="ended-title">{t.states.endedTitle}</h1>
-            <p className="ended-body">{t.states.endedBody}</p>
-            <button type="button" className="ended-btn" onClick={session.restart} disabled>
-              {t.states.scanAgain}
-            </button>
-            <p className="ended-hint">{t.states.endedHint}</p>
-          </div>
-        </div>
+        <Centered title={t.states.endedTitle}>
+          <p>{t.states.endedBody}</p>
+          <button type="button" className="btn btn-primary btn-wide" onClick={session.restart}>{t.states.scanAgain}</button>
+        </Centered>
       );
     case 'error':
       return (

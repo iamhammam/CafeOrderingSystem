@@ -89,12 +89,6 @@ internal sealed class Env : IDisposable
         return await db.Users.Where(u => u.Role == role).Select(u => u.Id).FirstAsync();
     }
 
-    public async Task<Guid> UserIdByNameAsync(string namePrefix)
-    {
-        await using var db = Db();
-        return await db.Users.Where(u => u.Name.StartsWith(namePrefix)).Select(u => u.Id).SingleAsync();
-    }
-
     public async Task<Guid> MenuIdAsync(string name)
     {
         await using var db = Db();

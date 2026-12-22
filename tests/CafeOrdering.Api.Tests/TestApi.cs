@@ -68,7 +68,6 @@ public sealed class TestApi : IDisposable
             ["Seed__DemoPassword"] = DemoPassword,
             ["Security__Pbkdf2Iterations"] = "1000",
             ["Cors__Origins__0"] = "http://localhost:5173",
-            ["App__PublicBaseUrl"] = "https://cafe.example.test",
             ["CliQ__Alias"] = "TESTALIAS",
             ["CliQ__Iban"] = "JO00TEST0000000000000000000000",
             ["CliQ__AccountName"] = "Test Cafe",
@@ -112,8 +111,6 @@ public sealed class TestApi : IDisposable
 
     public async Task<HttpClient> StaffAsync(string username) => Client(await LoginAsync(username));
 
-    public async Task<HttpClient> StaffWithPasswordAsync(string username, string password) => Client(await LoginAsync(username, password));
-
     public async Task<ApiResult> PostAsync(HttpClient client, string url, object? body = null) =>
         await ApiResult.FromAsync(await client.PostAsJsonAsync(url, body ?? new { }, JsonOptions));
 
@@ -150,10 +147,10 @@ public sealed class TestApi : IDisposable
         WithDb(db => db.Users.Where(u => u.Name.StartsWith(name)).Select(u => u.Id).FirstAsync());
 
     // ---------------------------------------------------------------- scenario helpers
-    public async Task<(string Token, string Pin)> ScanAsync(int tableNumber, string? pin = null)
+    public async Task<(string Token, string Pin)> ScanAsync(int tableNumber)
     {
         using var guest = Client();
-        var scan = await PostAsync(guest, $"/api/public/tables/{await TableCode(tableNumber)}/scan", pin != null ? new { pin } : new { });
+        var scan = await PostAsync(guest, $"/api/public/tables/{await TableCode(tableNumber)}/scan");
         Assert.Equal(200, scan.Http);
         return (scan.Body.GetProperty("sessionToken").GetString()!, scan.Body.GetProperty("joinPin").GetString()!);
     }

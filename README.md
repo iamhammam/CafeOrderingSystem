@@ -1,4 +1,4 @@
-# CafeOrderingSystem - Phases 1-5 (Domain, Persistence, Payments, API + SignalR, Guest app, Staff & Manager screens)
+# CafeOrderingSystem - Phases 1-3 (Domain, Persistence, Payments, API + SignalR)
 
 Stack: .NET 8+ (target `net8.0` in Directory.Build.props; switch to `net10.0` when you install the .NET 10 SDK), EF Core 8 + SQLite (dev), xUnit.
 Phase 1 = pure domain core. Phase 2 = persistence, seed, audit, domain-event dispatch, token/PIN rotation use cases, signed Visa webhook with idempotency.
@@ -6,7 +6,6 @@ Phase 1 = pure domain core. Phase 2 = persistence, seed, audit, domain-event dis
 ```
 src/Domain        entities, state machines, domain events, role policy, invariants
 src/Application   pricing engine, secure token generator, audit-trail mapper, use cases (TableSessionService), ports
-src/ClientApp      React + TypeScript + Vite: guest QR app (EN/AR, RTL), staff login, printable table QR sheet
 src/Api            ASP.NET Core minimal API: JWT + roles, rate limiting, SignalR hub, security headers, problem details
 src/Infrastructure EF Core DbContext + mappings + indexes, repositories, seed, fake Visa gateway, webhook service
 tests/CafeOrdering.Tests                 domain + pricing tests (Phase 1)
@@ -59,35 +58,3 @@ del src\Api\cafe.db            # (dev database created by EnsureCreated; delete 
 dotnet ef migrations add InitialCreate --project src/Infrastructure --startup-project src/Api --output-dir Persistence/Migrations
 ```
 Startup then applies migrations automatically (`Database:AutoMigrate`). For SQL Server/PostgreSQL switch the provider in `Program.cs` and regenerate the migration.
-
-## Phase 4: guest web app + QR sheet
-Needs Node 20+.
-```bash
-cd src/ClientApp
-npm install
-npm test                 # unit tests (cart, money, storage, API client, translations, redirects)
-npm run dev              # http://localhost:5173  (proxies /api and /hubs to the API on :5080)
-```
-In a second terminal run the API (`dotnet run --project src/Api`). In Development it logs `Demo table 1: http://localhost:5173/t/<code>` - open that link on your phone/browser.
-
-* **Guest flow** (`/t/<code>`): scan -> private session -> menu -> cart with notes -> send order -> live status (no polling: SignalR) -> request bill -> pay with Cash / CliQ (shows alias, IBAN, exact amount, reference) / Card. Quick "Call staff / Water / Napkins" buttons. Arabic and English with RTL. A second person at an occupied table joins with the 6-digit PIN. After staff resets the table the guest sees "thank you" and the old session is dead.
-* **QR sheet**: sign in at `/staff/login` as `manager` (demo password in Development) -> `/manager/qr` -> **Print all** or download each PNG. QR codes encode the table link with the current join PIN; after staff resets the table the PIN rotates so the old QR URL stops working.
-* **Production**: `npm run build:api` builds the app into `src/Api/wwwroot`; the API then serves it on the same origin (no CORS). Set `App__PublicBaseUrl=https://your-domain` before printing QR codes.
-* Testing on a phone in your LAN: `npm run dev -- --host`, and set `App__PublicBaseUrl=http://<your-pc-ip>:5173` so the QR links open on the phone.
-
-## Phase 5: barista, waiter/cashier and manager screens
-Sign in at `http://localhost:5173/staff/login` (Development password `Demo#2026-Cafe`):
-
-| Login | Lands on | Can do |
-|---|---|---|
-| `bassam` / `rania` (barista) | **Kitchen** | new -> preparing -> ready board with timers (late orders turn red), instant sound + alert on every new order, "out of stock" switches |
-| `sami` / `lina` (staff) | **Floor** | orders ready to serve (their own tables highlighted), guest requests (water / napkins / call staff), live table map; open a table to confirm cash / verify or reject CliQ / cancel a card attempt / cancel an order or item (with reason) / **Complete & reset** / close an empty session; alert "Table 6 paid via Visa" |
-| `manager` | **Dashboard** | revenue + per payment method + per day, top sellers, preparation / waiting / total time, service delays, per-staff accountability (prepared, served, payments confirmed, tables handled); filters by date, staff, payment method, invoice status and order status |
-
-The manager also has: **Audit log** (filters + paging), **Menu** (add items, change prices, availability), **Tables** (add tables, assign the staff member who is alerted), **Staff** (create logins, roles, activate/deactivate, reset passwords) and the **QR sheet**. Everything updates live over SignalR, in English or Arabic (RTL).
-
-Notes
-* Analytics numbers come from the server (`/api/manager/analytics`); days are grouped in the café's time zone (`App__TimeZone`, default Asia/Amman).
-* "Staff accountability" counts what each person actually did (who started/finished preparing, who served, who confirmed the payment) plus the tables they are assigned to. Card payments have no cashier, so they are not credited to anyone.
-* Changing a user's role or deactivating them takes effect immediately, even for a token that is still valid.
-* Staff tokens stay in `sessionStorage` (cleared when the tab closes).

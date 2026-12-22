@@ -1,5 +1,3 @@
-using System.Data;
-using System.Data.Common;
 using CafeOrdering.Application.Abstractions;
 using CafeOrdering.Domain.Enums;
 using CafeOrdering.Domain.Menu;
@@ -16,70 +14,8 @@ public static class DbInitializer
     /// <summary>Applies migrations when the project has any; otherwise creates the schema directly (development / tests).</summary>
     public static async Task MigrateAsync(CafeDbContext db, CancellationToken ct = default)
     {
-        await db.Database.EnsureCreatedAsync(ct);
-        try
-        {
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE MenuItems ADD COLUMN ImageUrl TEXT NULL;", ct);
-        }
-        catch { /* column already exists */ }
-
-        await EnsureDiscountPercentAsync(db, ct);
-    }
-
-    /// <summary>
-    /// Repairs the DiscountPercent column. Older builds added it as nullable TEXT, while EF maps the property as a
-    /// non-nullable decimal stored as INTEGER (fils). A NULL or TEXT value makes the whole menu query fail with
-    /// "The data is NULL at ordinal N". Adds the column when missing and swaps it to INTEGER NOT NULL DEFAULT 0
-    /// when it is not. Safe to run on every startup.
-    /// </summary>
-    private static async Task EnsureDiscountPercentAsync(CafeDbContext db, CancellationToken ct)
-    {
-        var conn = db.Database.GetDbConnection();
-        if (conn.State != ConnectionState.Open) await conn.OpenAsync(ct);
-
-        var column = await ReadColumnAsync(conn, "MenuItems", "DiscountPercent", ct);
-        if (column is null)
-        {
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE MenuItems ADD COLUMN DiscountPercent INTEGER NOT NULL DEFAULT 0;", ct);
-            return;
-        }
-
-        if (string.Equals(column.Value.Type, "INTEGER", StringComparison.OrdinalIgnoreCase) && column.Value.NotNull)
-        {
-            // Already correct; sweep legacy NULLs defensively.
-            await db.Database.ExecuteSqlRawAsync("UPDATE MenuItems SET DiscountPercent = 0 WHERE DiscountPercent IS NULL;", ct);
-            return;
-        }
-
-        // Legacy column was added as nullable TEXT by an older build. SQLite cannot ALTER a column's storage type,
-        // so swap it: copy the values (NULLs become 0) into a temp INTEGER column, drop the old one, rename.
-        await using var tx = await conn.BeginTransactionAsync(ct);
-        await ExecuteAsync(conn, tx, "ALTER TABLE \"MenuItems\" ADD COLUMN \"DiscountPercent__fix\" INTEGER NOT NULL DEFAULT 0;", ct);
-        await ExecuteAsync(conn, tx, "UPDATE \"MenuItems\" SET \"DiscountPercent__fix\" = CAST(COALESCE(\"DiscountPercent\", 0) AS INTEGER);", ct);
-        await ExecuteAsync(conn, tx, "ALTER TABLE \"MenuItems\" DROP COLUMN \"DiscountPercent\";", ct);
-        await ExecuteAsync(conn, tx, "ALTER TABLE \"MenuItems\" RENAME COLUMN \"DiscountPercent__fix\" TO \"DiscountPercent\";", ct);
-        await tx.CommitAsync(ct);
-    }
-
-    private static async Task<(string Type, bool NotNull)?> ReadColumnAsync(DbConnection conn, string table, string column, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            if (reader.GetString(1) != column) continue;
-            return (reader.GetString(2), reader.GetInt32(3) != 0);
-        }
-        return null;
-    }
-
-    private static async Task ExecuteAsync(DbConnection conn, DbTransaction tx, string sql, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(ct);
+        if (db.Database.GetMigrations().Any()) await db.Database.MigrateAsync(ct);
+        else await db.Database.EnsureCreatedAsync(ct);
     }
 
     /// <summary>

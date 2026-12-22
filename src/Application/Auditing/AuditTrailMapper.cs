@@ -45,29 +45,11 @@ public static class AuditTrailMapper
         MenuItemAvailabilityChanged e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.MenuAvailabilityChange,
             "MenuItem", e.MenuItemId, Json(new { name = e.Name, isAvailable = e.IsAvailable }), e.OccurredAt),
 
-        MenuItemNameChanged e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.MenuNameChange,
-            "MenuItem", e.MenuItemId, Json(new { name = e.NewName, oldName = e.OldName, newName = e.NewName }), e.OccurredAt),
-
-        MenuItemPhotoUploaded e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.MenuPhotoUpload,
-            "MenuItem", e.MenuItemId, Json(new { name = e.Name, imageUrl = e.ImageUrl }), e.OccurredAt),
-
-        MenuItemDiscountChanged e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.MenuDiscountChange,
-            "MenuItem", e.MenuItemId, Json(new { name = e.Name, oldDiscount = e.OldDiscount, newDiscount = e.NewDiscount }), e.OccurredAt),
-
         UserRoleChanged e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.UserRoleChange,
             "User", e.UserId, Json(new { oldRole = e.OldRole.ToString(), newRole = e.NewRole.ToString() }), e.OccurredAt),
 
         UserActivationChanged e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.UserActivationChange,
             "User", e.UserId, Json(new { isActive = e.IsActive }), e.OccurredAt),
-
-        TableDisabled e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.TableDisable,
-            "Table", e.TableId, null, e.OccurredAt),
-
-        TableEnabled e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.TableEnable,
-            "Table", e.TableId, null, e.OccurredAt),
-
-        TableDeleted e => AuditLog.Create(AuditActorType.User, e.ActorId, AuditActions.TableDelete,
-            "Table", e.TableId, null, e.OccurredAt),
 
         _ => null
     };
