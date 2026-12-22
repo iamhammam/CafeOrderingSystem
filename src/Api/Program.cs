@@ -1,18 +1,14 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using CafeOrdering.Api.Endpoints;
 using CafeOrdering.Api.Hubs;
 using CafeOrdering.Api.Infrastructure;
 using CafeOrdering.Application.Abstractions;
-using CafeOrdering.Application.Analytics;
-using CafeOrdering.Application.Management;
 using CafeOrdering.Application.Orders;
 using CafeOrdering.Application.Payments;
 using CafeOrdering.Application.Pricing;
-using CafeOrdering.Domain.Billing;
 using CafeOrdering.Application.Security;
 using CafeOrdering.Application.Sessions;
 using CafeOrdering.Infrastructure.Payments;
@@ -24,9 +20,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using CafeOrdering.Domain.Billing;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls("http://192.168.100.86:5080;http://localhost:5080");
 var config = builder.Configuration;
 var env = builder.Environment;
 
@@ -42,17 +38,12 @@ var seed = Bind<SeedOptions>("Seed");
 var bootstrap = Bind<BootstrapOptions>("Bootstrap");
 var cors = Bind<CorsOptionsSection>("Cors");
 var forwarded = Bind<ForwardedHeadersSection>("ForwardedHeaders");
-var appOptions = Bind<AppOptions>("App");
 var pricing = config.GetSection("Pricing").Get<PricingOptions>() ?? new PricingOptions();
 
 var relaxed = env.IsDevelopment() || env.EnvironmentName == "Testing";
 if (jwt.Key.Length < 32) throw new InvalidOperationException("Jwt:Key must be at least 32 characters (set the Jwt__Key environment variable).");
 if (!relaxed && (jwt.Key.Contains("DEV-ONLY") || payments.WebhookSecret.Contains("DEV-ONLY")))
     throw new InvalidOperationException("Development secrets must not be used outside Development. Configure Jwt__Key and Payments__WebhookSecret.");
-if (!Uri.TryCreate(appOptions.PublicBaseUrl, UriKind.Absolute, out var publicUri) || (publicUri.Scheme != "http" && publicUri.Scheme != "https"))
-    throw new InvalidOperationException("App:PublicBaseUrl must be an absolute http(s) URL (it is printed inside the table QR codes).");
-if (!relaxed && publicUri.Scheme != "https")
-    throw new InvalidOperationException("App:PublicBaseUrl must use https outside Development.");
 if (payments.WebhookSecret.Length < 32)
     throw new InvalidOperationException("Payments:WebhookSecret must be at least 32 characters (set the Payments__WebhookSecret environment variable).");
 if (env.IsProduction() && (seed.Enabled || payments.EnableSimulator))
@@ -70,12 +61,11 @@ builder.Logging.AddJsonConsole(o =>
 builder.WebHost.ConfigureKestrel(o =>
 {
     o.AddServerHeader = false;
-    o.Limits.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB to allow photo uploads
+    o.Limits.MaxRequestBodySize = 256 * 1024;
 });
 
 // ------------------------------------------------------------------ services
 builder.Services.AddSingleton(jwt);
-builder.Services.AddSingleton(appOptions);
 builder.Services.AddSingleton(rate);
 builder.Services.AddSingleton(cliq);
 builder.Services.AddSingleton(TimeProvider.System);
@@ -88,12 +78,6 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<CafeDbContext>());
 builder.Services.AddScoped<TableSessionService>();
 builder.Services.AddScoped<OrderWorkflowService>();
-builder.Services.AddScoped<IAuditTrail>(sp => sp.GetRequiredService<CafeDbContext>());
-builder.Services.AddScoped<MenuAdminService>();
-builder.Services.AddScoped<TableAdminService>();
-builder.Services.AddScoped<IUserAdminService, UserAdminService>();
-builder.Services.AddScoped<AnalyticsService>();
-builder.Services.AddSingleton(CafeTimeZone.Resolve(appOptions.TimeZone));
 
 builder.Services.AddSingleton<ITokenGenerator, SecureTokenGenerator>();
 builder.Services.AddSingleton<IPricingCalculator>(new PricingEngine(pricing));
@@ -115,18 +99,9 @@ builder.Services.AddScoped<IVisaPaymentService, VisaPaymentService>();
 builder.Services.AddSingleton<IDomainEventDispatcher, SignalRDomainEventDispatcher>();
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.ConfigureHttpJsonOptions(o =>
-{
-    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
-});
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
-{
-    c.ProblemDetails.Extensions["correlationId"] = c.HttpContext.TraceIdentifier;
-    if (c.ProblemDetails.Status == StatusCodes.Status400BadRequest && !c.ProblemDetails.Extensions.ContainsKey("code"))
-        c.ProblemDetails.Extensions["code"] = "bad_request";
-});
+builder.Services.AddProblemDetails();
 
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
@@ -238,7 +213,7 @@ app.Use(async (ctx, next) =>
     var valid = incoming.Length is >= 8 and <= 64 && incoming.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
     var id = valid ? incoming : Guid.NewGuid().ToString("N");
     ctx.TraceIdentifier = id;
-    // Set when the response starts: UseExceptionHandler clears headers, and 401/403 are produced late in the pipeline.
+    ctx.Response.Headers["X-Correlation-Id"] = id;
     ctx.Response.OnStarting(() =>
     {
         ctx.Response.Headers["X-Correlation-Id"] = id;
@@ -258,11 +233,7 @@ app.Use(async (ctx, next) =>
         h["X-Content-Type-Options"] = "nosniff";
         h["X-Frame-Options"] = "DENY";
         h["Referrer-Policy"] = "no-referrer";
-        var path = ctx.Request.Path;
-        var isApi = path.StartsWithSegments("/api") || path.StartsWithSegments("/hubs") || path.StartsWithSegments("/health");
-        h["Content-Security-Policy"] = isApi
-            ? "default-src 'none'; frame-ancestors 'none'"
-            : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+        h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         if (!h.ContainsKey("Cache-Control")) h["Cache-Control"] = "no-store";
         return Task.CompletedTask;
@@ -271,31 +242,20 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseExceptionHandler();
-
-// Model-binding failures (e.g. an unknown enum value) can end as an empty 400: give them the standard problem body.
-app.Use(async (ctx, next) =>
-{
-    await next();
-    if (ctx.Response.StatusCode == StatusCodes.Status400BadRequest && !ctx.Response.HasStarted
-        && ctx.Response.ContentLength is null && string.IsNullOrEmpty(ctx.Response.ContentType))
-    {
-        await ctx.Response.WriteAsJsonAsync(
-            Problems.Build(ctx, 400, "bad_request", "The request is malformed."),
-            options: null, contentType: "application/problem+json", cancellationToken: ctx.RequestAborted);
-    }
-});
-
-// The React app (built into wwwroot) is served by the API itself in production: one origin, no CORS needed.
-// Static files (including uploaded menu photos in wwwroot/uploads) should be served unconditionally.
-app.UseDefaultFiles();
-app.UseStaticFiles(new StaticFileOptions
-{
-    OnPrepareResponse = ctx =>
-    {
-        if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
-            ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=31536000,immutable"; // hashed file names
-    }
-});
+  // ensure empty 400 body from model binding still returns RFC 7807 with code="bad_request"
+  app.Use(async (ctx, next) =>
+  {
+      await next();
+      if (ctx.Response.StatusCode == StatusCodes.Status400BadRequest &&
+          !ctx.Response.HasStarted &&
+          (ctx.Response.ContentLength is null or 0))
+      {
+          await ctx.Response.WriteAsJsonAsync(
+              Problems.Build(ctx, 400, "bad_request", "The request is malformed."),
+              options: null,
+              contentType: "application/problem+json");
+      }
+  });
 if (!env.IsDevelopment() && env.EnvironmentName != "Testing") app.UseHsts();
 if (cors.Origins.Length > 0) app.UseCors("spa");
 app.UseRateLimiter();
@@ -305,27 +265,8 @@ app.UseAuthorization();
 AuthEndpoints.Map(app);
 PublicEndpoints.Map(app);
 StaffEndpoints.Map(app);
-ManagerEndpoints.Map(app);
 WebhookEndpoints.Map(app, payments.EnableSimulator);
 app.MapHub<CafeHub>("/hubs/cafe");
-// Client-side routes (/t/{code}, /staff/login, ...) fall back to index.html; unknown API paths stay 404.
-app.MapFallback(async ctx =>
-{
-    if (ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/hubs"))
-    {
-        ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-        return;
-    }
-    if (!string.IsNullOrEmpty(env.WebRootPath) && File.Exists(Path.Combine(env.WebRootPath, "index.html")))
-    {
-        ctx.Response.ContentType = "text/html; charset=utf-8";
-        await ctx.Response.SendFileAsync(Path.Combine(env.WebRootPath, "index.html"));
-    }
-    else
-    {
-        ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-    }
-});
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 // ------------------------------------------------------------------ database
@@ -341,15 +282,6 @@ using (var scope = app.Services.CreateScope())
         await DbInitializer.SeedDemoDataAsync(db, sp.GetRequiredService<ITokenGenerator>(), clock, hasher, seed.DemoPassword);
     if (!string.IsNullOrWhiteSpace(bootstrap.ManagerUsername) && !string.IsNullOrEmpty(bootstrap.ManagerPassword))
         await DbInitializer.EnsureBootstrapManagerAsync(db, hasher, clock, bootstrap.ManagerUsername, bootstrap.ManagerPassword);
-
-    if (seed.Enabled && env.IsDevelopment())
-    {
-        var seedLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Seed");
-        var demo = await db.Tables.AsNoTracking().OrderBy(t => t.TableNumber).Take(3)
-            .Select(t => new { t.TableNumber, t.TableCode }).ToListAsync();
-        foreach (var t in demo)
-            seedLog.LogInformation("Demo table {Number}: {Url}", t.TableNumber, $"{appOptions.PublicBaseUrl.TrimEnd('/')}/t/{t.TableCode}");
-    }
 }
 
 app.Run();

@@ -14,7 +14,5 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CafeOrdering.Api.Tests/CafeOrdering.Api.Tests.csproj" />
-    <Project Path="tests/CafeOrdering.Infrastructure.Tests/CafeOrdering.Infrastructure.Tests.csproj" />
-    <Project Path="tests/CafeOrdering.Tests/CafeOrdering.Tests.csproj" />
   </Folder>
 </Solution>

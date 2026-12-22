@@ -158,7 +158,7 @@ public sealed class SignalRDomainEventDispatcher : IDomainEventDispatcher
                 var t = Table(e.TableId);
                 var payload = new { tableId = e.TableId, tableNumber = t?.Number, amount = e.TotalAmount, method = e.Method.ToString() };
                 if (e.Method == PaymentMethod.Cash)
-                    await Send(StaffTargets(t).Append(HubGroups.Floor), HubEvents.CashPaymentRequested, payload, ct);
+                    await Send(StaffTargets(t), HubEvents.CashPaymentRequested, payload, ct);
                 else if (e.Method == PaymentMethod.CliQ)
                     await Send(new[] { HubGroups.Floor }, HubEvents.CliqAwaitingVerification, payload, ct);
                 await Send(new[] { HubGroups.Session(e.SessionId) }, HubEvents.InvoiceUpdated, new { method = e.Method.ToString() }, ct);

@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CafeOrdering.Infrastructure.Persistence;
 
-public sealed class CafeDbContext : DbContext, IUnitOfWork, IAuditTrail
+public sealed class CafeDbContext : DbContext, IUnitOfWork
 {
     private readonly IDomainEventDispatcher? _dispatcher;
 
@@ -34,9 +34,6 @@ public sealed class CafeDbContext : DbContext, IUnitOfWork, IAuditTrail
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ProcessedGatewayEvent> ProcessedGatewayEvents => Set<ProcessedGatewayEvent>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
-
-    /// <summary>Lets application services add an audit row that is saved in the same transaction as their change.</summary>
-    public void Record(AuditLog log) => AuditLogs.Add(log);
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -25,22 +25,6 @@ Base URL (dev): `http://localhost:5080`. JSON, camelCase, enums as strings. Erro
 | Staff, Manager | `POST /api/floor/service-requests/{id}/acknowledge`, `/resolve` |
 | Staff, Manager | `POST /api/floor/tables/{id}/confirm-cash`, `/confirm-cliq {reference}`, `/reject-cliq {reason}`, `/cancel-visa-attempt`, `/complete-reset`, `/abandon` |
 
-## Manager
-| Role | Path |
-|---|---|
-| Manager | `GET /api/manager/tables/qr` - every table with its `qrUrl` (`{App__PublicBaseUrl}/t/{tableCode}?pin={CurrentSessionSecret}`; PIN rotates on reset) |
-
-### Manager administration, analytics and audit (all `ManagerOnly`)
-| Path | Notes |
-|---|---|
-| `GET /api/manager/analytics?from&to&staffId&method&paymentStatus&orderStatus` | dates are café-local `yyyy-MM-dd` (default today, max 93 days). Revenue (paid invoices by `PaidAt`), by method/status, per-day, top items, prep / wait / total times, delayed services, staff accountability. `method` + `paymentStatus` filter the money section, `orderStatus` the order/item/timing sections, `staffId` + dates everything |
-| `GET /api/manager/audit?from&to&actorId&action&entityType&page&pageSize` | newest first, page size max 100; `GET /api/manager/audit/actions` lists the known actions |
-| `GET/POST /api/manager/menu`, `POST /menu/{id}/price`, `POST /menu/{id}/availability` | prices are validated (3 decimals, > 0) and audited |
-| `GET/POST /api/manager/tables`, `POST /tables/{id}/assign-staff {staffId\|null}` | a new table gets a fresh unguessable QR slug |
-| `GET/POST /api/manager/users`, `POST /users/{id}/role`, `/active`, `/password` | immediate effect on existing tokens; a manager cannot change their own role/activation |
-
-Also: `GET /api/kitchen/menu` and `POST /api/kitchen/menu/{id}/availability` (barista/staff/manager: mark an item out of stock) and `GET /api/floor/tables/{id}` (orders, requests and invoice of a table).
-
 ## Payments
 * `POST /api/webhooks/visa` - raw body + header `X-Signature: sha256=<hmac>`; 200 Applied/Duplicate/Orphaned, 400 invalid signature/stale, 404 unknown reference, 422 rejected (e.g. amount mismatch).
 * `POST /api/dev/visa/simulate {reference, succeeded?, amount?}` - **dev/test only**, plays the gateway.
@@ -62,9 +46,6 @@ Staff: `?access_token=<jwt>`. Guest: `?sessionToken=<token>`. Anything else is d
 ## Configuration (environment variables, `__` = nesting)
 | Variable | Purpose |
 |---|---|
-| `App__TimeZone` | café time zone (default `Asia/Amman`) used for "today" and daily revenue |
-| `App__ServiceDelayThresholdMinutes` | a ready order waiting longer than this counts as a service delay (default 5) |
-| `App__PublicBaseUrl` | public address printed inside the table QR codes (**https** in production) |
 | `Jwt__Key` | JWT signing key, >= 32 chars (**required**) |
 | `Payments__WebhookSecret` | gateway webhook HMAC secret, >= 32 chars (**required**) |
 | `ConnectionStrings__Default` | database |

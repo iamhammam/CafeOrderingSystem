@@ -8,7 +8,6 @@ public static class DomainErrors
     public const string InvalidStateTransition = "invalid_state_transition";
 
     public const string TableNotAvailable = "table_not_available";
-    public const string QrPinMismatch = "qr_pin_mismatch";
     public const string NoCurrentSession = "no_current_session";
     public const string SessionNotActive = "session_not_active";
     public const string SessionNotInBilling = "session_not_in_billing";
@@ -27,10 +26,4 @@ public static class DomainErrors
     public const string PaymentReferenceMismatch = "payment_reference_mismatch";
 
     public const string DuplicateServiceRequest = "duplicate_service_request";
-    public const string Duplicate = "duplicate";
-
-    public const string TableDisabled = "table_disabled";
-    public const string TableHasSessions = "table_has_sessions";
-    public const string TableHasOrders = "table_has_orders";
-    public const string TableNotFound = "table_not_found";
 }

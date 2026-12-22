@@ -11,7 +11,6 @@ using CafeOrdering.Domain.Users;
 namespace CafeOrdering.Application.Sessions;
 
 public sealed record ScanResult(string SessionToken, int TableNumber, string JoinPin);
-public sealed record RedirectInfo(TableStatus Status, string? SessionToken, int TableNumber, string? JoinPin);
 public sealed record OrderRequestLine(Guid MenuItemId, int Quantity, string? Notes = null);
 
 public sealed record InvoiceSummary(
@@ -51,54 +50,21 @@ public sealed class TableSessionService
 
     // ------------------------------------------------------------------ customer
 
-    /// <summary>
-    /// QR scan: creates a brand-new session with a fresh unguessable token. Refused while the table is occupied.
-    /// When the request carries a join PIN (from the scanned QR URL), it must match the table's current PIN:
-    /// after a reset the PIN rotates, so a stale QR with the old PIN is rejected.
-    /// </summary>
-    public async Task<ScanResult> ScanAsync(string tableCode, string? requiredJoinPin, CancellationToken ct = default)
+    /// <summary>QR scan: creates a brand-new session with a fresh unguessable token. Refused while the table is occupied.</summary>
+    public async Task<ScanResult> ScanAsync(string tableCode, CancellationToken ct = default)
     {
         var table = await _tables.GetByCodeAsync(tableCode, ct) ?? throw new NotFoundException("Table not found.");
-        if (requiredJoinPin is not null && !table.VerifyJoinPin(requiredJoinPin))
-            throw new DomainException(DomainErrors.QrPinMismatch, "Invalid join PIN for this table.");
         var token = _tokens.NewSessionToken();
         table.StartSession(token, _clock.GetUtcNow());
         await _uow.SaveChangesAsync(ct);
         return new ScanResult(token, table.TableNumber, table.CurrentSessionSecret);
     }
 
-    /// <summary>
-    /// Gets redirect info for the static QR flow. Does not modify state unless table is Available.
-    /// - Available: creates new session, returns session token
-    /// - Occupied: returns join PIN for companion join
-    /// - Other: returns 410 (session ended)
-    /// </summary>
-    public async Task<RedirectInfo> GetRedirectInfoAsync(string tableCode, CancellationToken ct = default)
-    {
-        var table = await _tables.GetByCodeAsync(tableCode, ct) ?? throw new NotFoundException("Table not found.");
-
-        if (table.Status == TableStatus.Available)
-        {
-            var token = _tokens.NewSessionToken();
-            table.StartSession(token, _clock.GetUtcNow());
-            await _uow.SaveChangesAsync(ct);
-            return new RedirectInfo(TableStatus.Available, token, table.TableNumber, table.CurrentSessionSecret);
-        }
-
-        if (table.Status == TableStatus.Occupied)
-        {
-            return new RedirectInfo(TableStatus.Occupied, null, table.TableNumber, table.CurrentSessionSecret);
-        }
-
-        // Billing, Closed, or any other state - session has ended
-        return new RedirectInfo(table.Status, null, table.TableNumber, table.CurrentSessionSecret);
-    }
-
     /// <summary>A companion joins a running session with the join PIN. (Rate-limit this endpoint in the API layer.)</summary>
     public async Task<string> JoinAsync(string tableCode, string pin, CancellationToken ct = default)
     {
         var table = await _tables.GetByCodeAsync(tableCode, ct) ?? throw new NotFoundException("Table not found.");
-        if (table.Status != TableStatus.Occupied || !table.VerifyJoinPin(pin))
+        if (!table.VerifyJoinPin(pin))
             throw new DomainException(DomainErrors.Forbidden, "Invalid PIN, or the table is not occupied.");
         return table.CurrentSession!.SessionToken;
     }

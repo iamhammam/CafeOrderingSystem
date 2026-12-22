@@ -5,10 +5,6 @@ namespace CafeOrdering.Domain.Audit;
 
 public static class AuditActions
 {
-    public const string MenuCreate = "MenuItem.Create";
-    public const string TableCreate = "Table.Create";
-    public const string UserCreate = "User.Create";
-    public const string UserPasswordReset = "User.PasswordReset";
     public const string TableReset = "Table.Reset";
     public const string TableAbandon = "Table.Abandon";
     public const string TableAssignStaff = "Table.AssignStaff";
@@ -20,14 +16,8 @@ public static class AuditActions
     public const string PaymentOrphaned = "Payment.Orphaned";
     public const string MenuPriceChange = "MenuItem.PriceChange";
     public const string MenuAvailabilityChange = "MenuItem.AvailabilityChange";
-    public const string MenuNameChange = "MenuItem.NameChange";
-    public const string MenuPhotoUpload = "MenuItem.PhotoUpload";
-    public const string MenuDiscountChange = "MenuItem.DiscountChange";
     public const string UserRoleChange = "User.RoleChange";
     public const string UserActivationChange = "User.ActivationChange";
-    public const string TableDisable = "Table.Disable";
-    public const string TableEnable = "Table.Enable";
-    public const string TableDelete = "Table.Delete";
 }
 
 public sealed class AuditLog : Entity

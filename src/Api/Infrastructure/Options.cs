@@ -62,13 +62,3 @@ public sealed class ForwardedHeadersSection
 {
     public string[] KnownProxies { get; set; } = Array.Empty<string>();
 }
-
-public sealed class AppOptions
-{
-    /// <summary>Public address of the web app. Table QR codes encode {PublicBaseUrl}/t/{tableCode}. Must be https in production.</summary>
-    public string PublicBaseUrl { get; set; } = "http://localhost:5173";
-    /// <summary>Café time zone (IANA or Windows id): decides what "today" means and how revenue is grouped per day.</summary>
-    public string TimeZone { get; set; } = "Asia/Amman";
-    /// <summary>A "Ready" order waiting longer than this (or served later than this after ready) counts as a service delay.</summary>
-    public int ServiceDelayThresholdMinutes { get; set; } = 5;
-}

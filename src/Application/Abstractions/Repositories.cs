@@ -22,20 +22,12 @@ public interface ITableRepository
     Task<Table?> GetByOrderIdAsync(Guid orderId, CancellationToken ct = default);
     Task<Table?> GetByServiceRequestIdAsync(Guid serviceRequestId, CancellationToken ct = default);
     Task<PaymentReferenceLookup?> LookupPaymentReferenceAsync(string paymentReference, CancellationToken ct = default);
-    Task<int> NextTableNumberAsync(CancellationToken ct = default);
     void Add(Table table);
-    void Remove(Table table);
-    /// <summary>True if the table has any session (active or historical).</summary>
-    Task<bool> HasSessionsAsync(Guid tableId, CancellationToken ct = default);
-    /// <summary>True if any session on the table has any order.</summary>
-    Task<bool> HasOrdersAsync(Guid tableId, CancellationToken ct = default);
 }
 
 public interface IMenuRepository
 {
     Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
-    Task<MenuItem?> GetByIdAsync(Guid id, CancellationToken ct = default);
-    void Add(MenuItem item);
 }
 
 public interface IUserRepository

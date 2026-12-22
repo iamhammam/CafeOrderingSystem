@@ -15,7 +15,7 @@ export function StaffLogin() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const next = safeNext(params.get('next'), '/staff');
+  const next = safeNext(params.get('next'));
 
   if (auth) return <Navigate to={next} replace />;
 

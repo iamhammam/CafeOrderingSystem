@@ -1,0 +1,56 @@
+Request URL
+http://192.168.100.86:5173/api/manager/tables
+Request method
+GET
+Status code
+500 Internal Server Error
+Remote address
+192.168.100.86:5173
+Referrer policy
+strict-origin-when-cross-origin
+cache-control
+no-cache,no-store
+connection
+close
+content-security-policy
+default-src 'none'; frame-ancestors 'none'
+content-type
+application/problem+json
+date
+Sat, 19 Dec 2026 12:27:07 GMT
+expires
+-1
+permissions-policy
+camera=(), microphone=(), geolocation=()
+pragma
+no-cache
+referrer-policy
+no-referrer
+transfer-encoding
+chunked
+vary
+Origin
+x-content-type-options
+nosniff
+x-correlation-id
+31ba56da296843218d80ced0942a084d
+x-frame-options
+DENY
+accept
+application/json
+accept-encoding
+gzip, deflate
+accept-language
+en-US,en;q=0.7
+authorization
+Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhODdiYmVjMC0zODQxLTRmNTctYWE0MS1kMmFkMWJlM2MxYjEiLCJuYW1lIjoiTW9uYSBIYWRkYWQiLCJyb2xlIjoiTWFuYWdlciIsImp0aSI6IjQ0ZDYyYjZmMDJkMzQ1MjI4MmFjOGQ2ZGRmYjI4NWM5IiwibmJmIjoxNzk3NjgyODIyLCJleHAiOjE3OTc3MTE2MjIsImlzcyI6IkNhZmVPcmRlcmluZyIsImF1ZCI6IkNhZmVPcmRlcmluZy5DbGllbnRzIn0.Ae-VfoiFpyWJULQAp8KGmHQe86MG2_18RD68ui1Aad0
+connection
+keep-alive
+host
+192.168.100.86:5173
+referer
+http://192.168.100.86:5173/manager/tables
+sec-gpc
+1
+user-agent
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36

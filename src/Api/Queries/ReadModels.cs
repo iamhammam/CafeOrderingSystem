@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CafeOrdering.Api.Queries;
 
-public sealed record MenuItemDto(Guid Id, string Name, string Category, decimal Price, bool IsAvailable, int PrepTimeMinutes, string? ImageUrl, decimal DiscountPercent);
+public sealed record MenuItemDto(Guid Id, string Name, string Category, decimal Price, bool IsAvailable, int PrepTimeMinutes);
 public sealed record OrderItemDto(Guid Id, string Name, int Quantity, decimal UnitPrice, string? Notes, bool IsCancelled);
 public sealed record OrderDto(Guid Id, OrderStatus Status, DateTimeOffset CreatedAt, IReadOnlyList<OrderItemDto> Items);
 public sealed record ServiceRequestDto(Guid Id, ServiceRequestType Type, ServiceRequestStatus Status, string? Note, DateTimeOffset CreatedAt);
@@ -27,27 +27,13 @@ public sealed record TableBoardDto(Guid Id, int TableNumber, string Zone, TableS
 public sealed record ServiceRequestBoardDto(Guid Id, ServiceRequestType Type, ServiceRequestStatus Status, string? Note,
     DateTimeOffset CreatedAt, int TableNumber, string Zone, Guid? AssignedStaffId);
 
-public sealed record TableDetailDto(Guid Id, int TableNumber, string Zone, TableStatus Status, Guid? AssignedStaffId,
-    SessionStatus? SessionStatus, string? JoinPin, IReadOnlyList<OrderDto> Orders,
-    IReadOnlyList<ServiceRequestDto> ServiceRequests, InvoiceDto? Invoice);
-
-public sealed record AdminTableDto(Guid Id, int TableNumber, string Zone, TableStatus Status, Guid? AssignedStaffId,
-    string? AssignedStaffName, string TableCode, bool IsDisabled);
-
-public sealed record UserDto(Guid Id, string Name, UserRole Role, bool IsActive, string? Username);
-
-public sealed record AuditItemDto(Guid Id, DateTimeOffset CreatedAt, AuditActorType ActorType, Guid? ActorId, string? ActorName,
-    string Action, string EntityType, Guid? EntityId, string? Details);
-
-public sealed record AuditPageDto(int Total, int Page, int PageSize, IReadOnlyList<AuditItemDto> Items);
-
 /// <summary>Read side: projections straight from the database (no aggregates loaded, nothing tracked).</summary>
 public static class ReadModels
 {
     public static async Task<IReadOnlyList<MenuItemDto>> MenuAsync(CafeDbContext db, CancellationToken ct) =>
         await db.MenuItems.AsNoTracking()
             .OrderBy(m => m.Category).ThenBy(m => m.Name)
-            .Select(m => new MenuItemDto(m.Id, m.Name, m.Category, m.Price, m.IsAvailable, m.PrepTimeMinutes, m.ImageUrl, m.DiscountPercent))
+            .Select(m => new MenuItemDto(m.Id, m.Name, m.Category, m.Price, m.IsAvailable, m.PrepTimeMinutes))
             .ToListAsync(ct);
 
     public static async Task<SessionViewDto> SessionAsync(CafeDbContext db, string token, CliQOptions cliq, CancellationToken ct)
@@ -171,97 +157,4 @@ public static class ReadModels
             orderby r.CreatedAt
             select new ServiceRequestBoardDto(r.Id, r.Type, r.Status, r.Note, r.CreatedAt, t.TableNumber, t.Zone, t.AssignedStaffId)
         ).ToListAsync(ct);
-
-    public static async Task<TableDetailDto> TableDetailAsync(CafeDbContext db, Guid tableId, CancellationToken ct)
-    {
-        var table = await db.Tables.AsNoTracking().Where(t => t.Id == tableId)
-            .Select(t => new { t.Id, t.TableNumber, t.Zone, t.Status, t.AssignedStaffId, t.CurrentSessionSecret })
-            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Table not found.");
-
-        var session = await db.TableSessions.AsNoTracking()
-            .Where(s => s.TableId == tableId && s.Status != SessionStatus.Expired)
-            .Select(s => new { s.Id, s.Status })
-            .FirstOrDefaultAsync(ct);
-
-        if (session is null)
-            return new TableDetailDto(table.Id, table.TableNumber, table.Zone, table.Status, table.AssignedStaffId, null, null,
-                new List<OrderDto>(), new List<ServiceRequestDto>(), null);
-
-        var orders = await db.Orders.AsNoTracking()
-            .Where(o => o.SessionId == session.Id)
-            .OrderBy(o => o.CreatedAt)
-            .Select(o => new
-            {
-                o.Id,
-                o.Status,
-                o.CreatedAt,
-                Items = o.Items.Select(i => new OrderItemDto(i.Id, i.ItemNameSnapshot, i.Quantity, i.UnitPriceSnapshot, i.Notes, i.IsCancelled)).ToList()
-            })
-            .ToListAsync(ct);
-        var requests = await db.ServiceRequests.AsNoTracking()
-            .Where(r => r.SessionId == session.Id)
-            .OrderBy(r => r.CreatedAt)
-            .Select(r => new ServiceRequestDto(r.Id, r.Type, r.Status, r.Note, r.CreatedAt))
-            .ToListAsync(ct);
-        var invoice = await db.Invoices.AsNoTracking()
-            .Where(i => i.SessionId == session.Id)
-            .Select(i => new InvoiceDto(i.Id, i.SubTotal, i.ServiceFeeAmount, i.TaxAmount, i.TotalAmount, i.Currency,
-                i.PaymentMethod, i.PaymentStatus, i.FailureReason))
-            .FirstOrDefaultAsync(ct);
-
-        return new TableDetailDto(table.Id, table.TableNumber, table.Zone, table.Status, table.AssignedStaffId,
-            session.Status, table.CurrentSessionSecret,
-            orders.Select(o => new OrderDto(o.Id, o.Status, o.CreatedAt, o.Items)).ToList(), requests, invoice);
-    }
-
-    public static async Task<IReadOnlyList<AdminTableDto>> AdminTablesAsync(CafeDbContext db, CancellationToken ct)
-    {
-        var rows = await (
-            from t in db.Tables.AsNoTracking()
-            join u in db.Users on t.AssignedStaffId equals (Guid?)u.Id into staff
-            from u in staff.DefaultIfEmpty()
-            orderby t.TableNumber
-            select new { t.Id, t.TableNumber, t.Zone, t.Status, t.AssignedStaffId, StaffName = u.Name, t.TableCode, t.IsDisabled }
-        ).ToListAsync(ct);
-        return rows.Select(r => new AdminTableDto(r.Id, r.TableNumber, r.Zone, r.Status, r.AssignedStaffId, r.StaffName, r.TableCode, r.IsDisabled)).ToList();
-    }
-
-    public static async Task<IReadOnlyList<UserDto>> UsersAsync(CafeDbContext db, CancellationToken ct)
-    {
-        var rows = await (
-            from u in db.Users.AsNoTracking()
-            join c in db.UserCredentials on u.Id equals c.UserId into credentials
-            from c in credentials.DefaultIfEmpty()
-            orderby u.Role, u.Name
-            select new { u.Id, u.Name, u.Role, u.IsActive, Username = c.Username }
-        ).ToListAsync(ct);
-        return rows.Select(r => new UserDto(r.Id, r.Name, r.Role, r.IsActive, r.Username)).ToList();
-    }
-
-    public static async Task<AuditPageDto> AuditAsync(
-        CafeDbContext db, DateTimeOffset? fromUtc, DateTimeOffset? toUtc, Guid? actorId, string? action, string? entityType,
-        int page, int pageSize, CancellationToken ct)
-    {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-
-        var query = db.AuditLogs.AsNoTracking().AsQueryable();
-        if (fromUtc is { } fromValue) query = query.Where(a => a.CreatedAt >= fromValue);
-        if (toUtc is { } toValue) query = query.Where(a => a.CreatedAt <= toValue);
-        if (actorId is { } actorValue) query = query.Where(a => a.ActorId == actorValue);
-        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(a => a.Action == action);
-        if (!string.IsNullOrWhiteSpace(entityType)) query = query.Where(a => a.EntityType == entityType);
-
-        var total = await query.CountAsync(ct);
-        var rows = await (
-            from a in query
-            join u in db.Users on a.ActorId equals (Guid?)u.Id into actors
-            from u in actors.DefaultIfEmpty()
-            orderby a.CreatedAt descending
-            select new { a.Id, a.CreatedAt, a.ActorType, a.ActorId, ActorName = u.Name, a.Action, a.EntityType, a.EntityId, a.Details }
-        ).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-
-        return new AuditPageDto(total, page, pageSize,
-            rows.Select(r => new AuditItemDto(r.Id, r.CreatedAt, r.ActorType, r.ActorId, r.ActorName, r.Action, r.EntityType, r.EntityId, r.Details)).ToList());
-    }
 }

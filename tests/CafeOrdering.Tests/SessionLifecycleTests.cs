@@ -65,11 +65,11 @@ public class SessionLifecycleTests
     }
 
     [Fact]
-    public void Join_pin_lets_a_companion_in_only_while_occupied_or_available()
+    public void Join_pin_lets_a_companion_in_only_while_occupied()
     {
         var table = _c.NewTable();
         var pin = table.CurrentSessionSecret;
-        Assert.True(table.VerifyJoinPin(pin)); // Allowed while Available (for QR scan start)
+        Assert.False(table.VerifyJoinPin(pin)); // nothing to join yet
 
         _c.StartSession(table);
 

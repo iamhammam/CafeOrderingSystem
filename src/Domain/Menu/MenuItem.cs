@@ -18,8 +18,6 @@ public sealed class MenuItem : Entity
     public decimal Price { get; private set; }
     public bool IsAvailable { get; private set; }
     public int PrepTimeMinutes { get; private set; }
-    public string? ImageUrl { get; private set; }
-    public decimal DiscountPercent { get; private set; } // 0-100, applied to price
 
     public static MenuItem Create(string name, string category, decimal price, int prepTimeMinutes, bool isAvailable = true)
     {
@@ -32,8 +30,7 @@ public sealed class MenuItem : Entity
             Category = Guard.NotBlank(category, "Category", 50),
             Price = price,
             PrepTimeMinutes = prepTimeMinutes,
-            IsAvailable = isAvailable,
-            DiscountPercent = 0m
+            IsAvailable = isAvailable
         };
     }
 
@@ -67,38 +64,5 @@ public sealed class MenuItem : Entity
     private static void EnsureValidPrepTime(int minutes)
     {
         if (minutes < 0 || minutes > MaxPrepTimeMinutes) throw Guard.Invalid($"Preparation time must be between 0 and {MaxPrepTimeMinutes} minutes.");
-    }
-
-    private static void EnsureValidDiscountPercent(decimal percent)
-    {
-        if (percent < 0 || percent > 100) throw Guard.Invalid("Discount percent must be between 0 and 100.");
-    }
-
-    public void ChangeName(User actor, string newName, DateTimeOffset now)
-    {
-        actor.EnsureCan(Permission.ManageMenu);
-        var next = Guard.NotBlank(newName, "Name", 100);
-        if (next == Name) return;
-        var old = Name;
-        Name = next;
-        Raise(new MenuItemNameChanged(Id, old, Name, actor.Id, now));
-    }
-
-    public void ChangeDiscount(User actor, decimal newDiscountPercent, DateTimeOffset now)
-    {
-        actor.EnsureCan(Permission.ManageMenu);
-        EnsureValidDiscountPercent(newDiscountPercent);
-        if (newDiscountPercent == DiscountPercent) return;
-        var old = DiscountPercent;
-        DiscountPercent = newDiscountPercent;
-        Raise(new MenuItemDiscountChanged(Id, Name, old, DiscountPercent, actor.Id, now));
-    }
-
-    public void UploadPhoto(User actor, string imageUrl, DateTimeOffset now)
-    {
-        actor.EnsureCan(Permission.ManageMenu);
-        if (string.IsNullOrWhiteSpace(imageUrl)) throw Guard.Invalid("Image URL is required.");
-        ImageUrl = imageUrl.Trim();
-        Raise(new MenuItemPhotoUploaded(Id, Name, ImageUrl, actor.Id, now));
     }
 }

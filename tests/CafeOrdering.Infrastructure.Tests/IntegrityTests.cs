@@ -52,7 +52,7 @@ public class IntegrityTests
         var code = await env.TableCodeAsync(9);
         var tableId = await env.TableIdAsync(9);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
         await using (var db = env.Db())
             await env.Sessions(db).PlaceOrderAsync(scan.SessionToken, new[] { new OrderRequestLine(await env.MenuIdAsync("Latte"), 1) });
         await using (var db = env.Db()) await env.Sessions(db).RequestBillAsync(scan.SessionToken);

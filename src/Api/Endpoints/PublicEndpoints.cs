@@ -7,9 +7,7 @@ using CafeOrdering.Infrastructure.Persistence;
 
 namespace CafeOrdering.Api.Endpoints;
 
-public sealed record ScanRequest(string? Pin);
 public sealed record JoinRequest(string? Pin);
-public sealed record RedirectResponse(string SessionToken, string RedirectUrl, int TableNumber, string JoinPin);
 public sealed record OrderLineRequest(Guid MenuItemId, int Quantity, string? Notes);
 public sealed record PlaceOrderRequest(List<OrderLineRequest>? Lines);
 public sealed record ServiceRequestRequest(ServiceRequestType Type, string? Note);
@@ -28,29 +26,9 @@ public static class PublicEndpoints
         g.MapGet("/menu", async (CafeDbContext db, CancellationToken ct) =>
             Results.Ok(await ReadModels.MenuAsync(db, ct))).RequireRateLimiting("public");
 
-        // Static QR redirect: GET /api/public/tables/{code}/redirect
-        // - Available table: creates a new session, returns sessionToken + redirect URL to /s/{token}
-        // - Occupied table: returns 409 with joinPin (for companion to join)
-        // - Other states (Billing, Closed): returns 410 (session ended, can't reuse QR)
-        g.MapGet("/tables/{code}/redirect", async (string code, TableSessionService svc, CancellationToken ct) =>
-        {
-            var result = await svc.GetRedirectInfoAsync(code, ct);
-            return result switch
-            {
-                { Status: TableStatus.Available } => Results.Ok(new RedirectResponse(
-                    result.SessionToken!,
-                    $"/s/{result.SessionToken}",
-                    result.TableNumber,
-                    result.JoinPin!)),
-                { Status: TableStatus.Occupied } => Results.Conflict(new { joinPin = result.JoinPin, message = "Table occupied; use PIN to join" }),
-                _ => Results.StatusCode(410), // Gone - session ended, QR can't be reused
-            };
-        }).RequireRateLimiting("scan");
-
         // QR scan: starts a NEW session (new unguessable token) on an Available table, refuses otherwise.
-// The scanned QR query parameter carries pin=<CurrentSessionSecret>; after a reset the PIN rotates so stale QRs fail.
-        g.MapPost("/tables/{code}/scan", async (string code, ScanRequest body, TableSessionService svc, CancellationToken ct) =>
-            Results.Ok(await svc.ScanAsync(code, body.Pin, ct))).RequireRateLimiting("scan");
+        g.MapPost("/tables/{code}/scan", async (string code, TableSessionService svc, CancellationToken ct) =>
+            Results.Ok(await svc.ScanAsync(code, ct))).RequireRateLimiting("scan");
 
         // Companion joins an occupied table with the PIN (strictly rate-limited per client + table).
         g.MapPost("/tables/{code}/join", async (string code, JoinRequest body, TableSessionService svc, CancellationToken ct) =>

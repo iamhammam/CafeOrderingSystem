@@ -1,5 +1,5 @@
 import type {
-  LoginResponse, MenuItem, PaymentIntent, PaymentMethod, QrTable, ScanResult, ServiceRequestType, SessionView, RedirectResponse
+  LoginResponse, MenuItem, PaymentIntent, PaymentMethod, QrTable, ScanResult, ServiceRequestType, SessionView
 } from './types';
 
 /** An error answered by the API (RFC 7807 problem body with a stable `code`) or status 0 when the network failed. */
@@ -16,34 +16,25 @@ export class ApiError extends Error {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH';
+  method?: 'GET' | 'POST';
   body?: unknown;
   sessionToken?: string;
   bearer?: string;
   signal?: AbortSignal;
-  contentType?: string;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.sessionToken) headers['X-Session-Token'] = options.sessionToken;
   if (options.bearer) headers.Authorization = `Bearer ${options.bearer}`;
-
-  let body: BodyInit | undefined;
-  if (options.body instanceof FormData) {
-    body = options.body;
-    // Do not set Content-Type: the browser sets it with the multipart boundary.
-  } else if (options.body !== undefined) {
-    headers['Content-Type'] = options.contentType ?? 'application/json';
-    body = JSON.stringify(options.body);
-  }
 
   let response: Response;
   try {
     response = await fetch(path, {
       method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
       headers,
-      body,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal
     });
   } catch {
@@ -71,10 +62,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 export const guestApi = {
   menu: () => request<MenuItem[]>('/api/public/menu'),
-  redirect: (code: string) =>
-    request<RedirectResponse>(`/api/public/tables/${encodeURIComponent(code)}/redirect`),
-  scan: (code: string, pin?: string) =>
-    request<ScanResult>(`/api/public/tables/${encodeURIComponent(code)}/scan`, { method: 'POST', body: { pin: pin ?? null } }),
+  scan: (code: string) =>
+    request<ScanResult>(`/api/public/tables/${encodeURIComponent(code)}/scan`, { method: 'POST' }),
   join: (code: string, pin: string) =>
     request<{ sessionToken: string }>(`/api/public/tables/${encodeURIComponent(code)}/join`, { body: { pin } }),
   session: (token: string) => request<SessionView>('/api/public/session', { sessionToken: token }),

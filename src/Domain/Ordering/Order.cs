@@ -98,17 +98,6 @@ public sealed class Order : Entity
         CancelInternal(actor.Id, clean, now);
     }
 
-    /// <summary>
-    /// Force-cancels an order regardless of session state. Only a manager can do this.
-    /// Used when force-stopping a table session to clear pending kitchen orders.
-    /// </summary>
-    public void ForceCancel(User actor, string reason, DateTimeOffset now)
-    {
-        actor.EnsureCan(Permission.ManageTables);
-        var clean = Guard.NotBlank(reason, "Reason", 200);
-        CancelInternal(actor.Id, clean, now);
-    }
-
     public void CancelItem(User actor, Guid orderItemId, string reason, DateTimeOffset now)
     {
         actor.EnsureCan(Permission.CancelOrders);

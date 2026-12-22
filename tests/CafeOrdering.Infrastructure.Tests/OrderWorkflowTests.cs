@@ -18,7 +18,7 @@ public class OrderWorkflowTests
         var code = await env.TableCodeAsync(tableNumber);
         var tableId = await env.TableIdAsync(tableNumber);
         ScanResult scan;
-        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code, null);
+        await using (var db = env.Db()) scan = await env.Sessions(db).ScanAsync(code);
         Guid orderId;
         await using (var db = env.Db())
             orderId = await env.Sessions(db).PlaceOrderAsync(scan.SessionToken, new[] { new OrderRequestLine(await env.MenuIdAsync("Latte"), 1) });
