@@ -1,0 +1,29 @@
+# Build outputs
+bin/
+obj/
+.vs/
+.idea/
+*.user
+TestResults/
+coverage/
+node_modules/
+src/ClientApp/dist/
+src/ClientApp/.vite/
+src/Api/wwwroot/
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+
+# Configuration and Secrets
+appsettings.Development.json
+*.local.json
+.env
+.env.*
+.log
+*.log
+
+# Temp files
+*.tmp
+temp/
